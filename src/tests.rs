@@ -198,6 +198,23 @@ fn test_duplicated_predictor_keeps_the_numerical_rank() {
 }
 
 #[test]
+fn test_complementary_indicators_with_an_intercept() {
+    // The first three columns are dependent. The fourth must still
+    // contribute its full slope to the fit.
+    for n in [48, 2760] {
+        let mut data = Vec::with_capacity(n * 5);
+        for i in 0..n {
+            let a = if i < n / 2 { 1. } else { 0. };
+            let x = (i % 3) as f64 - 1.;
+            data.extend_from_slice(&[1. + a + 2. * x, 1., a, 1. - a, x]);
+        }
+        let model = fit_low_level_regression_model(&data, n, 5).unwrap();
+        assert_almost_eq!(model.ssr(), 0., 1e-12);
+        assert_slices_almost_eq!(model.parameters(), &[1., 1., 0., 2.], 1e-10);
+    }
+}
+
+#[test]
 fn test_low_level_model_fitting() {
     let inputs = [1., 3., 4., 5., 2., 3., 4.];
     let outputs1 = [1., 2., 3., 4., 5., 6., 7.];
