@@ -181,6 +181,23 @@ fn test_regression_standard_error_equal_to_zero_does_not_prevent_fitting() {
 }
 
 #[test]
+fn test_duplicated_predictor_keeps_the_numerical_rank() {
+    let y = [1., 5., 9., 10., 14.];
+    let mut data = Vec::new();
+    for (i, &response) in y.iter().enumerate() {
+        let x = i as f64;
+        data.extend([response, 1., x, x]);
+    }
+    // The minimum-norm solution splits the slope of 3.1 evenly between the copies.
+    let model = fit_low_level_regression_model(&data, y.len(), 4).unwrap();
+    let params = fit_low_level_regression_model_without_statistics(&data, y.len(), 4).unwrap();
+    assert_slices_almost_eq!(model.parameters(), &[1.6, 1.55, 1.55], 1e-12);
+    assert_slices_almost_eq!(&params, model.parameters(), 1e-12);
+    assert_almost_eq!(model.ssr(), 2.7, 1e-12);
+    assert_almost_eq!(model.scale(), 2.7 / 3., 1e-12);
+}
+
+#[test]
 fn test_low_level_model_fitting() {
     let inputs = [1., 3., 4., 5., 2., 3., 4.];
     let outputs1 = [1., 2., 3., 4., 5., 6., 7.];
