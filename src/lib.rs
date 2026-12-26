@@ -67,7 +67,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::iter;
 use std::ops::Neg;
 
-use nalgebra::{DMatrix, DVector};
+use nalgebra::DMatrix;
 
 pub use crate::error::{Error, InconsistentSlopes};
 use crate::stats::students_t_cdf;
@@ -896,10 +896,8 @@ impl LowLevelRegressionModel {
         low_level_result: InternalLowLevelRegressionResult,
     ) -> Result<Self, Error> {
         let parameters = low_level_result.params;
-        let singular_values = low_level_result.singular_values;
+        let rank = low_level_result.rank;
         let normalized_cov_params = low_level_result.normalized_cov_params;
-        let diag = DMatrix::from_diagonal(&singular_values);
-        let rank = &diag.rank(0.0);
         let input_vec = low_level_result.inputs.to_vec();
         let input_matrix = DMatrix::from_vec(low_level_result.inputs.len(), 1, input_vec);
         let residuals = &input_matrix - (low_level_result.outputs * parameters.to_owned());
@@ -1083,7 +1081,7 @@ struct InternalLowLevelRegressionResult {
     inputs: Vec<f64>,
     outputs: DMatrix<f64>,
     params: DMatrix<f64>,
-    singular_values: DVector<f64>,
+    rank: usize,
     normalized_cov_params: DMatrix<f64>,
 }
 
@@ -1104,19 +1102,22 @@ fn fit_ols_pinv(
             "Fitting the model failed because the output matrix is empty".into()
         )
     );
-    let singular_values = outputs
+    // A dependent column can leave a small, nonzero singular value.
+    // Use a dimension-dependent relative tolerance throughout the fit.
+    let rcond = f64::EPSILON * outputs.nrows().max(outputs.ncols()) as f64;
+    let svd = outputs
         .to_owned()
-        .try_svd(false, false, f64::EPSILON, 0)
+        .try_svd_unordered(true, true, rcond, 0)
         .ok_or_else(|| {
             Error::ModelFittingError(
                 "Computing the singular-value decomposition of the output matrix failed".into(),
             )
-        })?
-        .singular_values;
-    let pinv = outputs.clone().pseudo_inverse(0.).map_err(|_| {
+        })?;
+    let tolerance = rcond * svd.singular_values.max();
+    let rank = svd.rank(tolerance);
+    let pinv = svd.pseudo_inverse(tolerance).map_err(|_| {
         Error::ModelFittingError("Taking the pinv of the output matrix failed".into())
-    });
-    let pinv = pinv?;
+    })?;
     let normalized_cov_params = &pinv * &pinv.transpose();
     let params = get_sum_of_products(&pinv, &inputs);
     ensure!(
@@ -1127,7 +1128,7 @@ fn fit_ols_pinv(
         inputs,
         outputs,
         params,
-        singular_values,
+        rank,
         normalized_cov_params,
     })
 }
