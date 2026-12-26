@@ -1102,18 +1102,33 @@ fn fit_ols_pinv(
             "Fitting the model failed because the output matrix is empty".into()
         )
     );
-    // A dependent column can leave a small, nonzero singular value.
-    // Use a dimension-dependent relative tolerance throughout the fit.
     let rcond = f64::EPSILON * outputs.nrows().max(outputs.ncols()) as f64;
-    let svd = outputs
-        .to_owned()
-        .try_svd_unordered(true, true, rcond, 0)
-        .ok_or_else(|| {
-            Error::ModelFittingError(
-                "Computing the singular-value decomposition of the output matrix failed".into(),
-            )
+    let decompose = |epsilon| {
+        outputs
+            .to_owned()
+            .try_svd_unordered(true, true, epsilon, 0)
+            .ok_or_else(|| {
+                Error::ModelFittingError(
+                    "Computing the singular-value decomposition of the output matrix failed".into(),
+                )
+            })
+    };
+    // Start with nalgebra's default convergence tolerance.
+    let mut svd = decompose(5.0 * f64::EPSILON)?;
+    let mut tolerance = rcond * svd.singular_values.max();
+    // With dependent columns the rank can be right even when the singular
+    // vectors are inaccurate. Only retry if the factors fail to reproduce X.
+    if svd.singular_values.min() <= tolerance {
+        let reconstructed = svd.clone().recompose().map_err(|_| {
+            Error::ModelFittingError("Reconstructing the output matrix failed".into())
         })?;
-    let tolerance = rcond * svd.singular_values.max();
+        if (reconstructed - &outputs).norm() > tolerance {
+            // nalgebra divides X by its largest absolute entry before
+            // iterating, so express the cutoff on that scale.
+            svd = decompose(tolerance / outputs.amax())?;
+            tolerance = rcond * svd.singular_values.max();
+        }
+    }
     let rank = svd.rank(tolerance);
     let pinv = svd.pseudo_inverse(tolerance).map_err(|_| {
         Error::ModelFittingError("Taking the pinv of the output matrix failed".into())
