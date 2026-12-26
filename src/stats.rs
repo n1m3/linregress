@@ -23,7 +23,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-use std::f64;
+use std::f64::consts;
 
 use crate::ulps_eq;
 
@@ -196,10 +196,10 @@ fn ln_gamma(x: f64) -> f64 {
             .fold(GAMMA_DK[0], |s, t| s + t.1 / (t.0 as f64 - x));
 
         LN_PI
-            - (f64::consts::PI * x).sin().ln()
+            - (consts::PI * x).sin().ln()
             - s.ln()
             - LN_2_SQRT_E_OVER_PI
-            - (0.5 - x) * ((0.5 - x + GAMMA_R) / f64::consts::E).ln()
+            - (0.5 - x) * ((0.5 - x + GAMMA_R) / consts::E).ln()
     } else {
         let s = GAMMA_DK
             .iter()
@@ -207,6 +207,6 @@ fn ln_gamma(x: f64) -> f64 {
             .skip(1)
             .fold(GAMMA_DK[0], |s, t| s + t.1 / (x + t.0 as f64 - 1.0));
 
-        s.ln() + LN_2_SQRT_E_OVER_PI + (x - 0.5) * ((x - 0.5 + GAMMA_R) / f64::consts::E).ln()
+        s.ln() + LN_2_SQRT_E_OVER_PI + (x - 0.5) * ((x - 0.5 + GAMMA_R) / consts::E).ln()
     }
 }
