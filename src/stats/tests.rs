@@ -123,11 +123,7 @@ fn test_ln_gamma() {
     assert_almost_eq!(ln_gamma(1.0), 0.0, 1e-15);
     assert_almost_eq!(ln_gamma(1.0 + 1.0e-14), -5.772_156_649_015_246e-15, 1e-15);
     assert_almost_eq!(ln_gamma(1.5), -0.120_782_237_635_245_22, 1e-14);
-    assert_almost_eq!(
-        ln_gamma(f64::consts::PI / 2.0),
-        -0.115_903_800_845_502_42,
-        1e-14
-    );
+    assert_almost_eq!(ln_gamma(PI / 2.0), -0.115_903_800_845_502_42, 1e-14);
     assert_eq!(ln_gamma(2.0), 0.0);
     assert_almost_eq!(ln_gamma(2.5), 0.284_682_870_472_919_2, 1e-13);
     assert_almost_eq!(ln_gamma(3.0), LN_2, 1e-14);
