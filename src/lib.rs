@@ -917,10 +917,11 @@ impl LowLevelRegressionModel {
         let centered_tss = centered_input_matrix.dot(&centered_input_matrix);
         let rsquared = 1. - (ssr / centered_tss);
         let rsquared_adj = 1. - ((n - 1) as f64 / df_resid as f64 * (1. - rsquared));
-        let tvalues = parameters
-            .iter()
-            .zip(se.iter())
-            .map(|(&x, &y)| x / y.max(f64::EPSILON));
+        let tvalues = parameters.iter().zip(se.iter()).map(|(&estimate, &se)| {
+            // Keep the fallback for zero standard errors (#9). A positive
+            // standard error can be arbitrarily small in the chosen units.
+            estimate / if se == 0.0 { f64::EPSILON } else { se }
+        });
         let pvalues: Vec<f64> = tvalues
             .map(|x| students_t_cdf(x.abs().neg(), df_resid as i64).map(|i| i * 2.))
             .collect::<Option<_>>()

@@ -1,4 +1,6 @@
 ## Unreleased
+### Bug fixes
+- Use the actual standard error for p-values when it is positive but below machine epsilon
 
 ## 0.5.4
 ### Changed
