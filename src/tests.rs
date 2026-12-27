@@ -181,6 +181,57 @@ fn test_regression_standard_error_equal_to_zero_does_not_prevent_fitting() {
 }
 
 #[test]
+fn test_regression_duplicated_predictor_matches_reduced_fit() {
+    // Regression test for first issue from https://github.com/n1m3/linregress/pull/10
+
+    // A duplicated predictor adds no information,
+    // so we would expect the fitted values, residuals, SSR, and R^2 to match those
+    // we get when fitting without the duplicated predictor.
+    // The duplicate does not change the rank, so `df_resid = n - rank` is the same for both.
+    // Since SSR and R^2 match, this should make the adjusted R^2 match too.
+    //
+    // The Moore-Penrose pseudo-inverse returns the minimum-norm solution,
+    // which should split the slope evenly between the two copies.
+    //
+    // The duplicate gives an exact zero singular value mathematically
+    // (assuming exact arithmetic), but nalgebra is working with floating point,
+    // so whether we get an exact zero value depends on details of the SVD algorithm.
+    //
+    // For duplicated integer columns we seem to get a small non-zero value,
+    // while some other tested rank-deficient shapes cancel to zero exactly.
+    //
+    // A `0.0` cutoff, as used in the old code, does not treat these small values as zero,
+    // which distorts the result. The new cutoff (which is relative
+    // to the largest singular value) does treat them as zero.
+
+    // This test tries a few different row counts since the problematic case
+    // is an algorithmic artifact, rather than a mathematical certainty.
+    for n in 4..9 {
+        let y: Vec<f64> = (0..n).map(|i| 10. * (i as f64 * 0.7).sin()).collect();
+        let mut full = Vec::new();
+        let mut reduced = Vec::new();
+        for (i, &yi) in y.iter().enumerate() {
+            let x = i as f64;
+            full.extend([yi, 1., x, x]);
+            reduced.extend([yi, 1., x]);
+        }
+        let model = fit_low_level_regression_model(&full, n, 4).unwrap();
+        let ref_model = fit_low_level_regression_model(&reduced, n, 3).unwrap();
+        let (p, ref_p) = (model.parameters(), ref_model.parameters());
+        // Intercept unchanged
+        assert_almost_eq!(p[0], ref_p[0], 1e-12);
+        // Slope split evenly between copies
+        assert_almost_eq!(p[1], ref_p[1] / 2., 1e-12);
+        assert_almost_eq!(p[2], ref_p[1] / 2., 1e-12);
+        assert_slices_almost_eq!(model.residuals(), ref_model.residuals(), 1e-12);
+        assert_almost_eq!(model.ssr(), ref_model.ssr(), 1e-12);
+        assert_almost_eq!(model.scale(), ref_model.scale(), 1e-12);
+        assert_almost_eq!(model.rsquared(), ref_model.rsquared(), 1e-12);
+        assert_almost_eq!(model.rsquared_adj(), ref_model.rsquared_adj(), 1e-12);
+    }
+}
+
+#[test]
 fn test_low_level_model_fitting() {
     let inputs = [1., 3., 4., 5., 2., 3., 4.];
     let outputs1 = [1., 2., 3., 4., 5., 6., 7.];
