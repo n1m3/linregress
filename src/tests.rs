@@ -105,6 +105,22 @@ fn test_pinv_with_data_columns() {
 }
 
 #[test]
+fn test_p_values_with_small_positive_standard_errors() {
+    let fit = |scale: f64| {
+        let y = [1.0, 2.0, 4.0, 3.0, 7.0, 6.0];
+        let mut data = Vec::new();
+        for (i, value) in y.iter().enumerate() {
+            data.extend([value * scale, 1.0, i as f64]);
+        }
+        fit_low_level_regression_model(&data, y.len(), 3).unwrap()
+    };
+    let original = fit(1.0);
+    let scaled = fit(1e-18);
+    assert!(scaled.se().iter().all(|&se| 0.0 < se && se < f64::EPSILON));
+    assert_slices_almost_eq!(scaled.p_values(), original.p_values(), 1e-12);
+}
+
+#[test]
 fn test_regression_standard_error_equal_to_zero_does_not_prevent_fitting() {
     // Regression test for underlying issue of https://github.com/n1m3/linregress/issues/9
 
