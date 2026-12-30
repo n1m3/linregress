@@ -427,6 +427,14 @@ impl<'a> RegressionData<'a> {
                     first_len > 0,
                     Error::RegressionDataError("The cleaned data is empty.".into())
                 );
+                ensure!(
+                    !Self::check_if_all_columns_are_equal(&temp),
+                    Error::RegressionDataError(
+                        "All input columns contain only equal values. Fitting this model would lead \
+                     to invalid statistics."
+                            .into(),
+                    )
+                );
                 Ok(Self { data: temp })
             }
         }
@@ -1065,7 +1073,8 @@ fn get_low_level_regression(
     num_columns: usize,
 ) -> Result<InternalLowLevelRegressionResult, Error> {
     ensure!(
-        !data_row_major.is_empty() && num_rows * num_columns == data_row_major.len(),
+        !data_row_major.is_empty()
+            && num_rows.checked_mul(num_columns) == Some(data_row_major.len()),
         Error::InconsistentVectors
     );
     let data = DMatrix::from_row_slice(num_rows, num_columns, data_row_major);

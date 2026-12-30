@@ -402,6 +402,32 @@ fn test_invalid_input_all_equal_columns() {
 }
 
 #[test]
+fn test_drop_invalid_resulting_in_all_equal_columns() {
+    let data = vec![
+        ("Y", vec![1.0, 1.0, 1.0, f64::NAN]),
+        ("X", vec![2.0, 2.0, 2.0, 5.0]),
+    ];
+    let builder =
+        RegressionDataBuilder::new().invalid_value_handling(InvalidValueHandling::DropInvalid);
+    let result = builder.build_from(data);
+    match result {
+        Err(Error::RegressionDataError(message)) => {
+            assert!(
+                message.contains("equal values"),
+                "unexpected message: {message}"
+            );
+        }
+        other => panic!("expected RegressionDataError, got {other:?}"),
+    }
+}
+
+#[test]
+fn test_low_level_dimension_multiplication_overflow() {
+    let result = fit_low_level_regression_model(&[1.0, 2.0], (usize::MAX / 2) + 2, 2);
+    assert!(matches!(result, Err(Error::InconsistentVectors)));
+}
+
+#[test]
 fn test_drop_invalid_values() {
     let mut data: HashMap<Cow<'_, str>, Vec<f64>> = HashMap::new();
     data.insert("Y".into(), vec![-1., -2., -3., -4.]);
