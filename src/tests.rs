@@ -402,7 +402,8 @@ fn test_invalid_input_all_equal_columns() {
 }
 
 #[test]
-fn test_drop_invalid_resulting_in_all_equal_columns() {
+fn test_regression_all_equal_columns_check_after_dropping_invalid_values() {
+    // Regression test for part of https://github.com/n1m3/linregress/issues/13
     let data = vec![
         ("Y", vec![1.0, 1.0, 1.0, f64::NAN]),
         ("X", vec![2.0, 2.0, 2.0, 5.0]),
@@ -422,7 +423,8 @@ fn test_drop_invalid_resulting_in_all_equal_columns() {
 }
 
 #[test]
-fn test_low_level_dimension_multiplication_overflow() {
+fn test_regression_low_level_dimension_check_handles_usize_overflow_correctly() {
+    // Regression test for part of https://github.com/n1m3/linregress/issues/13
     let result = fit_low_level_regression_model(&[1.0, 2.0], (usize::MAX / 2) + 2, 2);
     assert!(matches!(result, Err(Error::InconsistentVectors)));
 }
