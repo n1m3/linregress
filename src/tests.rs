@@ -439,10 +439,7 @@ fn test_drop_invalid_values() {
         "invalid".into(),
         vec![f64::NAN, 42., f64::NEG_INFINITY, 23.11],
     );
-    data.insert(
-        "invalid2".into(),
-        vec![1.337, PI, f64::INFINITY, 11.111111],
-    );
+    data.insert("invalid2".into(), vec![1.337, PI, f64::INFINITY, 11.111111]);
     let mut ref_data: HashMap<Cow<'_, str>, Vec<f64>> = HashMap::new();
     ref_data.insert("Y".into(), vec![-2., -4.]);
     ref_data.insert("foo".into(), vec![2., 4.]);
